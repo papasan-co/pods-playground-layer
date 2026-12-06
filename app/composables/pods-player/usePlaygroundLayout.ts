@@ -73,7 +73,10 @@ export function usePlaygroundLayout(options?: {
 
     if (inInput && !ev.metaKey && !ev.ctrlKey) return
 
-    if ((ev.key === '[' || ev.key === ']') && options?.panelShortcutsEnabled?.() === false) return
+    if ((ev.key === '[' || ev.key === ']') && options?.panelShortcutsEnabled?.() === false) {
+      ev.preventDefault()
+      return
+    }
 
     if (ev.key === '[') {
       ev.preventDefault()
