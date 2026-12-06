@@ -62,22 +62,23 @@ const showYamlProxy = computed({
       type="button"
       class="flex h-7 w-7 items-center justify-center rounded-md transition-colors duration-[var(--pg-duration-quick)] hover:bg-[var(--pg-hover-surface)]"
       style="color: var(--pg-icon-muted)"
+      data-wide-panel-control
       :title="podListCollapsed ? 'Show pod list' : 'Hide pod list'"
       @click="emit('togglePodList')"
     >
       <UIcon name="i-lucide-panel-left" class="h-3.5 w-3.5" />
     </button>
 
-    <div class="mx-2 h-4 w-px shrink-0" style="background: var(--pg-border)" />
+    <div data-wide-panel-control class="mx-2 h-4 w-px shrink-0" style="background: var(--pg-border)" />
 
-    <div class="flex min-w-0 items-center gap-1.5 text-xs">
-      <span style="color: var(--pg-fg-meta)">{{ packLabel }}</span>
-      <UIcon name="i-lucide-chevron-right" class="h-3 w-3 shrink-0 opacity-40" />
+    <div class="section-label flex min-w-0 items-center gap-1.5 text-xs">
+      <span data-wide-panel-control style="color: var(--pg-fg-meta)">{{ packLabel }}</span>
+      <UIcon data-wide-panel-control name="i-lucide-chevron-right" class="h-3 w-3 shrink-0 opacity-40" />
       <span class="truncate font-semibold" style="color: var(--pg-fg-primary)">{{ podLabel }}</span>
     </div>
 
     <div
-      class="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 gap-0.5 rounded-lg border p-0.5"
+      class="device-controls absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 gap-0.5 rounded-lg border p-0.5"
       style="
         background: var(--pg-surface);
         border-color: var(--pg-border);
@@ -173,12 +174,13 @@ const showYamlProxy = computed({
         </template>
       </UPopover>
 
-      <div class="mx-1 h-4 w-px shrink-0" style="background: var(--pg-border)" />
+      <div data-wide-panel-control class="mx-1 h-4 w-px shrink-0" style="background: var(--pg-border)" />
 
       <button
         type="button"
         class="flex h-7 w-7 items-center justify-center rounded-md transition-colors duration-[var(--pg-duration-quick)] hover:bg-[var(--pg-hover-surface)]"
         style="color: var(--pg-icon-muted)"
+        data-wide-panel-control
         :title="fieldPanelCollapsed ? 'Show fields' : 'Hide fields'"
         @click="emit('toggleFieldPanel')"
       >
@@ -187,3 +189,17 @@ const showYamlProxy = computed({
     </div>
   </div>
 </template>
+
+
+<style scoped>
+@media (max-width: 767px) {
+  [data-wide-panel-control] { display: none; }
+  .section-label { flex: 1; }
+  .device-controls {
+    flex-shrink: 0;
+    position: static;
+    translate: none;
+    transform: none;
+  }
+}
+</style>
