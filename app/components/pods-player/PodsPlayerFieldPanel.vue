@@ -25,6 +25,12 @@ const props = defineProps<{
   fieldNotes?: Array<{ fieldPath: string; message: string }>;
 }>();
 
+// A collapsed desktop panel can reopen on a narrow screen. Mount it on
+// first open, then retain any unsent chat or focused field across resizes.
+defineOptions({ inheritAttrs: false });
+const hasOpened = ref(!props.collapsed);
+watch(() => props.collapsed, (collapsed) => { if (!collapsed) hasOpened.value = true; });
+
 const emit = defineEmits<{
   "update:modelValue": [
     payload: { field: string; value: unknown; structural?: boolean },
@@ -200,7 +206,9 @@ watchEffect(() => {
 
 <template>
   <div
-    v-if="!collapsed"
+    v-if="hasOpened"
+    v-show="!collapsed"
+    v-bind="$attrs"
     class="flex w-[352px] shrink-0 flex-col overflow-hidden pt-3.5 pb-3.5 pr-3.5 pl-0"
   >
     <div
@@ -432,7 +440,7 @@ watchEffect(() => {
     </div>
   </div>
 
-  <div v-else class="flex w-9 shrink-0 flex-col items-center pt-3.5">
+  <div v-if="collapsed" v-bind="$attrs" class="flex w-9 shrink-0 flex-col items-center pt-3.5">
     <button
       type="button"
       class="flex h-7 w-7 items-center justify-center rounded-md transition-colors"

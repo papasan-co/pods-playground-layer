@@ -103,6 +103,7 @@ function stepPod(delta: number) {
 
 const layout = usePlaygroundLayout({
   onCmdK: () => props.onCmdK?.(),
+  panelShortcutsEnabled: () => !compact.value,
   onArrowLeft: () => stepPod(-1),
   onArrowRight: () => stepPod(1),
 });
@@ -119,6 +120,33 @@ const {
   toggleFieldPanel,
   toggleScrollMode,
 } = layout;
+
+// Desktop collapse preferences stay independent of which panel is open on a phone.
+const compactPanes = ["Sections", "Preview", "Edit"] as const;
+const compactPane = ref<(typeof compactPanes)[number]>("Preview");
+const compact = ref(false);
+let compactQuery: MediaQueryList | undefined;
+function syncCompact() {
+  compact.value = compactQuery?.matches ?? false;
+}
+onMounted(() => {
+  compactQuery = window.matchMedia("(max-width: 767px)");
+  syncCompact();
+  compactQuery.addEventListener("change", syncCompact);
+});
+onBeforeUnmount(() => compactQuery?.removeEventListener("change", syncCompact));
+
+const panelNav = ref<HTMLElement | null>(null);
+function openCompactPane(pane: (typeof compactPanes)[number]) {
+  if (!compact.value) return;
+  compactPane.value = pane;
+  nextTick(() => panelNav.value?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus());
+}
+
+function selectPod(slug: string) {
+  openCompactPane("Preview");
+  emit("selectPod", slug);
+}
 
 const podLabel = computed(
   () => pod.value?.label || pod.value?.slug || props.slug,
@@ -368,6 +396,7 @@ function targetDisplayValue(value: unknown): string {
 <template>
   <div
     class="pods-playground-chrome flex h-full min-h-0 overflow-hidden"
+    :data-compact-pane="compactPane"
     style="
       background: var(--pg-bg);
       font-family: var(--pg-font-sans);
@@ -380,8 +409,18 @@ function targetDisplayValue(value: unknown): string {
       class="pointer-events-none sr-only w-96"
       aria-hidden="true"
     />
+    <nav ref="panelNav" class="compact-panes" aria-label="Studio panels">
+      <button
+        v-for="pane in compactPanes"
+        :key="pane"
+        type="button"
+        :aria-pressed="compactPane === pane"
+        @click="compactPane = pane"
+      >{{ pane }}</button>
+    </nav>
     <PodsPlayerWorkspaceRail
       v-if="!hideWorkspaceRail"
+      class="compact-workspaces"
       :packs="packs"
       :active-pack-id="activePackId"
       @select-pack="emit('selectPack', $event)"
@@ -392,20 +431,21 @@ function targetDisplayValue(value: unknown): string {
     </PodsPlayerWorkspaceRail>
 
     <PodsPlayerPodList
+      class="compact-sections"
       :pack-label="packLabel"
       :pack-meta="packMeta"
       :pods="pods"
       :active-slug="slug"
-      :collapsed="podListCollapsed"
+      :collapsed="!compact && podListCollapsed"
       :can-create-pod="canCreatePod"
-      @select-pod="emit('selectPod', $event)"
+      @select-pod="selectPod"
       @back="emit('backToPacks')"
       @expand="togglePodList()"
       @new-pod="emit('newPod')"
     />
 
     <div
-      class="relative flex min-w-0 flex-1 flex-col overflow-hidden pr-3.5 pt-3.5"
+      class="compact-preview relative flex min-w-0 flex-1 flex-col overflow-hidden pr-3.5 pt-3.5"
     >
       <PodsPlayerCanvasToolbar
         :pack-label="packLabel"
@@ -483,20 +523,21 @@ function targetDisplayValue(value: unknown): string {
           :content-ready="!loading"
           :content-source-preview-id="loadedSourcePreviewId"
           :document-flow-presentation="documentFlowPresentation"
-          @select-target="emit('selectCanvasTarget', $event)"
+          @select-target="emit('selectCanvasTarget', $event); openCompactPane('Edit')"
           @ready="emit('previewReady', $event)"
         />
       </PodsPlayerCanvasCard>
     </div>
 
     <PodsPlayerFieldPanel
+      class="compact-edit"
       :key="fieldPanelRevision"
       :pod="pod"
       :schema="schema"
       :fixture="fixture"
       :model-value="flatForm"
       :viewport="viewport"
-      :collapsed="fieldPanelCollapsed"
+      :collapsed="!compact && fieldPanelCollapsed"
       :advanced-open="advancedFieldsOpen"
       :show-props-tab="showPropsTab"
       :show-yaml-tab="showYamlTab"
@@ -524,3 +565,47 @@ function targetDisplayValue(value: unknown): string {
     </PodsPlayerFieldPanel>
   </div>
 </template>
+
+
+<style scoped>
+.compact-panes { display: none; }
+
+@media (max-width: 767px) {
+  .pods-playground-chrome {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .compact-workspaces { grid-area: 1 / 1 / 3 / 2; }
+  .compact-panes {
+    grid-area: 1 / 2;
+    display: flex;
+    padding: 4px;
+    gap: 4px;
+    border-bottom: 1px solid var(--pg-border);
+  }
+  .compact-panes button {
+    flex: 1;
+    min-height: 44px;
+    border-radius: 6px;
+    color: var(--pg-fg-secondary);
+    font-size: 13px;
+  }
+  .compact-panes button[aria-pressed="true"] {
+    background: var(--pg-hover-surface);
+    color: var(--pg-fg-primary);
+    font-weight: 600;
+  }
+  .compact-sections, .compact-preview, :deep(.compact-edit) {
+    grid-area: 2 / 2;
+    min-width: 0;
+    width: 100%;
+    padding: 4px;
+  }
+  [data-compact-pane]:not([data-compact-pane="Sections"]) .compact-sections,
+  [data-compact-pane]:not([data-compact-pane="Preview"]) .compact-preview,
+  [data-compact-pane]:not([data-compact-pane="Edit"]) :deep(.compact-edit) {
+    display: none;
+  }
+}
+</style>

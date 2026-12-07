@@ -27,6 +27,7 @@ function writeLs(key: string, value: boolean) {
 }
 
 export function usePlaygroundLayout(options?: {
+  panelShortcutsEnabled?: () => boolean
   onCmdK?: () => void
   onArrowLeft?: () => void
   onArrowRight?: () => void
@@ -71,6 +72,11 @@ export function usePlaygroundLayout(options?: {
     }
 
     if (inInput && !ev.metaKey && !ev.ctrlKey) return
+
+    if ((ev.key === '[' || ev.key === ']') && options?.panelShortcutsEnabled?.() === false) {
+      ev.preventDefault()
+      return
+    }
 
     if (ev.key === '[') {
       ev.preventDefault()
