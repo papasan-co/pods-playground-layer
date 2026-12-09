@@ -2,6 +2,7 @@
 import Sortable from 'sortablejs'
 import { calBookingPath } from '@papasan-co/autumn-web-primitives'
 import { get as dotGet } from 'lodash-es'
+import type { ShallowRef } from 'vue'
 import type { FormField } from '#pods-player/formMapper'
 import type { PodsPlayerViewport } from '#pods-player/types'
 import PodsPlayerResponsiveField from './PodsPlayerResponsiveField.vue'
@@ -866,11 +867,19 @@ type RepeaterItem = Record<string, unknown> & {
   _removing?: boolean;
 };
 
-function normaliseRepeater(value: unknown): RepeaterItem[] {
-  return (Array.isArray(value) ? value : []).map((v) => ({
-    _key: (v as any)?._key ?? makeKey(),
-    ...(v as Record<string, unknown>),
-  }));
+function normaliseRepeater(value: unknown, current: RepeaterItem[] = []): RepeaterItem[] {
+  if (!Array.isArray(value)) return [];
+
+  const items = value as RepeaterItem[];
+  const suppliedKeys = new Set(items.map((item) => item?._key));
+  return items.map((item, index) => {
+    // Unkeyed save echoes follow the local list, including any local reorder.
+    const previousKey = current[index]?._key;
+    const reusableKey = item?._design_item_key == null && !suppliedKeys.has(previousKey)
+      ? previousKey
+      : undefined;
+    return { ...item, _key: item?._key ?? reusableKey ?? makeKey() };
+  });
 }
 
 function cloneFormValue(value: unknown): unknown {
@@ -974,7 +983,7 @@ function summarizeRepeaterItem(item: RepeaterItem, idx: number): string {
   return `Item #${idx + 1}`;
 }
 
-const lists = new Map<string, ReturnType<typeof shallowRef<RepeaterItem[]>>>();
+const lists = new Map<string, ShallowRef<RepeaterItem[]>>();
 function listFor(block: string) {
   if (!lists.has(block))
     lists.set(block, shallowRef(normaliseRepeater(props.modelValue[block])));
@@ -1012,7 +1021,7 @@ function initSortable(el: HTMLElement, name: string) {
       if (evt.oldIndex == null || evt.newIndex == null) return;
       const arr = [...list.value];
       const [moved] = arr.splice(evt.oldIndex, 1);
-      arr.splice(evt.newIndex, 0, moved);
+      arr.splice(evt.newIndex, 0, moved!);
       list.value = arr;
       commitRepeaterValue(name, arr);
     },
@@ -1045,7 +1054,8 @@ function initializeRepeater(field: FormField) {
   const modelValue = props.modelValue[field.name];
 
   if (modelValue && Array.isArray(modelValue) && modelValue.length > 0) {
-    listFor(field.name).value = normaliseRepeater(modelValue);
+    const list = listFor(field.name);
+    list.value = normaliseRepeater(modelValue, list.value);
     localStorage.removeItem(`PodsPlayerBlockForm:${field.name}`);
   } else {
     const cached = localStorage.getItem(`PodsPlayerBlockForm:${field.name}`);
@@ -1074,7 +1084,8 @@ watch(
       if (field.type === "repeater") {
         const mv = newValue[field.name];
         if (mv && Array.isArray(mv) && mv.length > 0) {
-          listFor(field.name).value = normaliseRepeater(mv);
+          const list = listFor(field.name);
+          list.value = normaliseRepeater(mv, list.value);
           localStorage.removeItem(`PodsPlayerBlockForm:${field.name}`);
         }
       }
@@ -1114,7 +1125,7 @@ function addRepeaterItem(
   const key = makeKey();
   const newItem = { _key: key, ...blueprint };
   list.value = [...list.value, newItem];
-  setItemOpen(block, key, true);
+  setItemOpen(block, itemKey(newItem, list.value.length - 1), true);
   commitRepeaterValue(block, list.value);
 }
 
@@ -1122,11 +1133,19 @@ function removeRepeaterItem(block: string, idx: number) {
   if (props.readOnly) return;
 
   const list = listFor(block);
+  const item = list.value[idx];
+  if (!item) return;
+
+  const key = itemKey(item, idx);
   list.value = list.value.map((it, i) =>
     i === idx ? { ...it, _removing: true } : it,
   );
   setTimeout(() => {
-    list.value = list.value.filter((_, i) => i !== idx);
+    // The row can move while its removal animation runs.
+    const remaining = list.value.filter((row, index) => itemKey(row, index) !== key);
+    if (remaining.length === list.value.length) return;
+    delete repeaterOpen[block]?.[key];
+    list.value = remaining;
     commitRepeaterValue(block, list.value);
   }, 300);
 }
@@ -1977,7 +1996,7 @@ function updatePositionGrid(
         >
           <div
             v-for="(item, idx) in listFor(field.name).value"
-            :key="(item as any)._key || idx"
+            :key="itemKey(item, idx)"
             class="repeater-card rounded-md border border-default p-3 transition-opacity"
             :class="{ 'opacity-30': (item as any)._removing }"
             :data-au-field-row="`${fieldAddress(field.name)}.${idx}`"
@@ -2038,6 +2057,7 @@ function updatePositionGrid(
                       variant="ghost"
                       size="xs"
                       icon="i-lucide-trash"
+                      aria-label="Remove item"
                       @click.stop="removeRepeaterItem(field.name, idx)"
                     />
                   </div>
