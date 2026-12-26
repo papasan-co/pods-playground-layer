@@ -33,13 +33,15 @@ export type PodsPlayerViewportSize = Readonly<{
   height: number
 }>
 
-export type PodsPlayerDocumentFlowPresentation = Readonly<{
-  profileId: 'website'
-  profileVersion: string
-  profileHash: string
-  canvas: 'document_flow'
-  viewports: Readonly<Record<PodsPlayerViewport, PodsPlayerViewportSize>>
-}>
+export type PodsPlayerDocumentFlowPresentation =
+  | Readonly<{ canvas: 'document_flow'; profileHash?: never; viewports?: never }>
+  | Readonly<{
+      profileId: 'website'
+      profileVersion: string
+      profileHash: string
+      canvas: 'document_flow'
+      viewports: Readonly<Record<PodsPlayerViewport, PodsPlayerViewportSize>>
+    }>
 
 export interface PodListItem {
   slug: string

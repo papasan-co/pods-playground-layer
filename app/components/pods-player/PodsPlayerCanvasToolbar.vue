@@ -7,7 +7,7 @@ const props = defineProps<{
   viewport: PodsPlayerViewport
   podListCollapsed: boolean
   fieldPanelCollapsed: boolean
-  scrollMode: boolean
+  scrollMode: boolean | null
   hasChanges: boolean
   mode: PodsPlayerMode
   supportedModes: PodsPlayerMode[]
@@ -130,6 +130,7 @@ const showYamlProxy = computed({
       </button>
 
       <button
+        v-if="scrollMode !== null"
         type="button"
         class="flex h-7 w-7 items-center justify-center rounded-md transition-colors duration-[var(--pg-duration-quick)] hover:bg-[var(--pg-hover-surface)]"
         :style="scrollMode ? { color: 'var(--pg-fg-secondary)' } : { color: 'var(--pg-icon-muted)' }"

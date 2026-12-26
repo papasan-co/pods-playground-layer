@@ -186,7 +186,7 @@ const previewFrameKey = computed(() => {
   const runtimeKey = effectiveMode.value === 'vue'
     ? `artifact:${vueRuntimeBoundaryKey.value || 'resolving'}`
     : `source:${currentDraftPackId()}:${currentCanvasArtifactId() || 'local'}`
-  return props.documentFlowPresentation
+  return props.documentFlowPresentation?.profileHash
     ? `${props.documentFlowPresentation.profileHash}:${runtimeKey}`
     : runtimeKey
 })
@@ -295,7 +295,7 @@ function configuredIdentityEnforcement(): RuntimeLayerIdentityEnforcement {
 }
 
 function renderViewport() {
-  const configured = props.documentFlowPresentation?.viewports[props.viewport]
+  const configured = props.documentFlowPresentation?.viewports?.[props.viewport]
   if (configured) {
     return {
       name: props.viewport === 'phone' ? 'mobile' : props.viewport === 'laptop' ? 'desktop' : 'tablet',
@@ -1555,7 +1555,7 @@ watch(
       ref="previewDeviceRef"
       v-else
       :device="viewport"
-      :viewport-size="documentFlowPresentation?.viewports[viewport]"
+      :viewport-size="documentFlowPresentation?.viewports?.[viewport]"
       :scrollable="documentFlowPresentation?.canvas === 'document_flow'"
       :module-scripts="deviceModuleScripts"
       :extra-stylesheets="deviceExtraStylesheets"

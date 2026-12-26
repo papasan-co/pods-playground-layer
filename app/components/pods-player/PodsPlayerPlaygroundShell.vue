@@ -53,7 +53,7 @@ const props = defineProps<{
   fieldPanelActiveTab?: FieldPanelTab | null;
   /** Field-anchored notes (e.g. accessibility auto-adjustments) shown under matching controls. */
   fieldNotes?: Array<{ fieldPath: string; message: string }>;
-  /** Server-authenticated document-flow presentation for the active imported pack. */
+  /** Website layout with server-owned viewports when an import profile is available. */
   documentFlowPresentation?: PodsPlayerDocumentFlowPresentation | null;
 }>();
 
@@ -120,6 +120,8 @@ const {
   toggleFieldPanel,
   toggleScrollMode,
 } = layout;
+
+const storyScrollMode = computed(() => props.documentFlowPresentation ? null : scrollMode.value);
 
 // Desktop collapse preferences stay independent of which panel is open on a phone.
 const compactPanes = ["Sections", "Preview", "Edit"] as const;
@@ -453,7 +455,7 @@ function targetDisplayValue(value: unknown): string {
         :viewport="viewport"
         :pod-list-collapsed="podListCollapsed"
         :field-panel-collapsed="fieldPanelCollapsed"
-        :scroll-mode="scrollMode"
+        :scroll-mode="storyScrollMode"
         :has-changes="hasChanges"
         :mode="mode"
         :supported-modes="runtime.supportedModes"
@@ -483,7 +485,7 @@ function targetDisplayValue(value: unknown): string {
       <PodsPlayerCanvasCard
         :artifact-ready="artifactReady !== false"
         :viewport="viewport"
-        :viewport-size="documentFlowPresentation?.viewports[viewport]"
+        :viewport-size="documentFlowPresentation?.viewports?.[viewport]"
       >
         <div
           v-if="loading && !pod"
@@ -500,7 +502,7 @@ function targetDisplayValue(value: unknown): string {
           Pod not found
         </div>
         <PodsPlayerStoryPreview
-          v-else-if="scrollMode && !documentFlowPresentation"
+          v-else-if="storyScrollMode"
           :pod="pod"
           :mode="mode"
           :viewport="viewport"
