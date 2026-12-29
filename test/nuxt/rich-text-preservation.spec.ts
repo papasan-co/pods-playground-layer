@@ -1,7 +1,7 @@
 import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { describe, expect, it } from 'vitest'
-import { fromInlineEditorHtml, podInlineRichTextStarterKit, podRichTextExtensions, podRichTextStarterKit, toInlineEditorHtml } from '../../app/pods-player/runtime/richTextPreservation'
+import { fromBareBodyEditorHtml, fromInlineEditorHtml, isBareBodyHtml, podInlineRichTextStarterKit, podRichTextExtensions, podRichTextStarterKit, toInlineEditorHtml } from '../../app/pods-player/runtime/richTextPreservation'
 
 const passage = '<p>A complete <em>editable</em> passage preserves <strong>emphasis</strong>, a <a href="#citation" title="Source note">source link</a>, H<sub>2</sub>O and a citation<sup>1</sup>.</p><p id="citation"><cite>Field notes, synthetic edition.</cite> Every word belongs in the editable document.</p>'
 
@@ -154,5 +154,31 @@ describe('named styled words', () => {
   it('drops a span without a name, and everything but the name', () => {
     expect(savedInline('The <span style="color:red">an</span><span data-au-rich-text-run="">swer</span>')).toBe('The answer')
     expect(savedInline('The <span data-au-rich-text-run="mark" style="color:red" onclick="alert(1)">answer</span>')).toBe(`The ${run('mark', 'answer')}`)
+  })
+})
+
+// The design's own element is the paragraph, or a row the words are laid out in.
+describe('body copy without a paragraph', () => {
+  it.each([
+    ['styled words', '<span data-au-rich-text-run="mark">→</span> A clear next step'],
+    ['a line break', 'First line<br>second <em>line</em>'],
+    ['a link', 'Read <a href="/visit">the guide</a>, H<sub>2</sub>O'],
+  ])('saves a line with %s as it was loaded', (_, value) => {
+    expect(isBareBodyHtml(value)).toBe(true)
+    const editor = editorFor(toInlineEditorHtml(value))
+    expect(fromBareBodyEditorHtml(editor.getHTML())).toBe(value)
+    editor.destroy()
+  })
+
+  it('tells bare words from copy with paragraphs, headings or lists, and from nothing', () => {
+    for (const value of ['', '<p>One</p>', '<h2>One</h2>', '<ul><li>One</li></ul>', 'One <p>two</p>']) {
+      expect(isBareBodyHtml(value)).toBe(false)
+    }
+  })
+
+  it('leaves more than one paragraph, a heading and a list as they are', () => {
+    for (const html of ['<p>One</p><p>Two</p>', '<h2>One</h2>', '<p>One</p><ul><li><p>Two</p></li></ul>', '<p>One</p><h2>Two</h2><p>Three</p>']) {
+      expect(fromBareBodyEditorHtml(html)).toBe(html)
+    }
   })
 })

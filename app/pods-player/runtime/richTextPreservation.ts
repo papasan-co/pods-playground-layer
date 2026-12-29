@@ -148,3 +148,17 @@ export function fromInlineEditorHtml(html: string): string {
     .replace(/<\/p>$/, '')
     .replace(/<\/p>\s*<p[^>]*>/g, '<br>')
 }
+
+/**
+ * Whether body copy came as bare words, with no paragraph, heading or list of
+ * its own. The design's element is then the paragraph, or a row the words are
+ * laid out in, and a `<p>` inside it would change how the line looks.
+ */
+export function isBareBodyHtml(value: string): boolean {
+  return value !== '' && !/<(?:p|h[1-6]|ul|ol|li|div|blockquote|pre|hr|table)\b/i.test(value)
+}
+
+/** Take bare body copy out of the one paragraph it was edited in; anything longer stays as it is. */
+export function fromBareBodyEditorHtml(html: string): string {
+  return html.replace(/^<p>((?:(?!<\/p>)[\s\S])*)<\/p>$/, '$1')
+}

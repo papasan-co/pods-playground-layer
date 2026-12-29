@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
+  fromBareBodyEditorHtml,
   fromInlineEditorHtml,
+  isBareBodyHtml,
   podInlineRichTextStarterKit,
   podRichTextExtensions,
   podRichTextStarterKit,
@@ -19,9 +21,31 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
 }>()
 
+// Body copy keeps the form it came in, bare words or paragraphs, while it is
+// edited here, even when it is emptied or split on the way. Only a value from
+// outside, such as a restored version, says otherwise.
+const isBare = ref(false)
+let lastSaved: string | undefined
+watch(() => props.modelValue, (next) => {
+  if (next && next !== lastSaved) isBare.value = isBareBodyHtml(next)
+}, { immediate: true, flush: 'sync' })
+
+function toEditorHtml(saved: string): string {
+  const needsParagraph = props.inline || isBareBodyHtml(saved) || (isBare.value && !saved)
+  return needsParagraph ? toInlineEditorHtml(saved) : saved
+}
+
+function toSavedHtml(html: string): string {
+  if (props.inline) return fromInlineEditorHtml(html)
+  return isBare.value ? fromBareBodyEditorHtml(html) : html
+}
+
 const value = computed({
-  get: () => (props.inline ? toInlineEditorHtml(props.modelValue || '') : props.modelValue || ''),
-  set: (next: string | null) => emit('update:modelValue', props.inline ? fromInlineEditorHtml(next || '') : next || ''),
+  get: () => toEditorHtml(props.modelValue || ''),
+  set: (next: string | null) => {
+    lastSaved = toSavedHtml(next || '')
+    emit('update:modelValue', lastSaved)
+  },
 })
 
 const markItems = [
