@@ -22,6 +22,40 @@ const Citation = Mark.create({
   renderHTML: ({ HTMLAttributes }) => ['cite', mergeAttributes(HTMLAttributes), 0],
 })
 
+// Words with a style of their own: the importer names them, the design styles
+// them by that name. They keep the name and nothing else, and text typed after
+// them is ordinary text. They may nest, so the mark does not exclude itself.
+const namedStyle = {
+  excludes: '',
+  inclusive: false,
+  keepOnSplit: false,
+  addAttributes: () => ({
+    name: {
+      parseHTML: (element: HTMLElement) => element.getAttribute('data-au-rich-text-run'),
+      renderHTML: ({ name }: { name: string }) => ({ 'data-au-rich-text-run': name }),
+    },
+  }),
+  renderHTML: ({ HTMLAttributes }: { HTMLAttributes: Record<string, string> }) => ['span', HTMLAttributes, 0] as const,
+}
+const namedStyleTag = 'span[data-au-rich-text-run]:not([data-au-rich-text-run=""])'
+
+// Marks save in one fixed order, and the inner of two is cut where the outer
+// ends. Styled words sit outside bold and italic, and inside a link (priority
+// 1000) unless they hold one, so neither they nor the link are cut in pieces.
+const NamedStyle = Mark.create({
+  ...namedStyle,
+  name: 'namedStyle',
+  priority: 900,
+  parseHTML: () => [{ tag: namedStyleTag }],
+})
+
+const NamedStyleAroundLink = Mark.create({
+  ...namedStyle,
+  name: 'namedStyleAroundLink',
+  priority: 1100,
+  parseHTML: () => [{ tag: namedStyleTag, getAttrs: element => element.querySelector('a[href]') ? null : false }],
+})
+
 const AuthoredAttributes = Extension.create({
   name: 'authoredRichTextAttributes',
   priority: 90,
@@ -66,7 +100,14 @@ const AuthoredAttributes = Extension.create({
   },
 })
 
-export const podRichTextExtensions = [Superscript, Subscript, Citation, AuthoredAttributes]
+export const podRichTextExtensions = [
+  NamedStyleAroundLink,
+  NamedStyle,
+  Superscript,
+  Subscript,
+  Citation,
+  AuthoredAttributes,
+]
 
 export const podRichTextStarterKit = {
   heading: { levels: [2] as [2] },
