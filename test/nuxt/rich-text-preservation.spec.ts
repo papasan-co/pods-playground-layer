@@ -86,3 +86,73 @@ describe('inline rich text for headings', () => {
     expect(fromInlineEditorHtml('<p>First line</p><p>second <em>line</em></p>')).toBe('First line<br>second <em>line</em>')
   })
 })
+
+// The importer names words that have a style of their own; the design styles them by that name.
+describe('named styled words', () => {
+  const run = (name: string, words: string) => `<span data-au-rich-text-run="${name}">${words}</span>`
+
+  function inlineEditorFor(value: string) {
+    return new Editor({
+      element: document.createElement('div'),
+      content: toInlineEditorHtml(value),
+      extensions: [StarterKit.configure(podInlineRichTextStarterKit), ...podRichTextExtensions],
+    })
+  }
+
+  /** Type at the caret as the browser does: the new text takes the marks found there. */
+  function type(editor: Editor, at: number, text: string) {
+    editor.commands.setTextSelection(at)
+    editor.view.dispatch(editor.state.tr.insertText(text))
+  }
+
+  function savedInline(value: string, edit: (editor: Editor) => void = () => {}) {
+    const editor = inlineEditorFor(value)
+    edit(editor)
+    const saved = fromInlineEditorHtml(editor.getHTML())
+    editor.destroy()
+    return saved
+  }
+
+  it.each([
+    ['one style', `The ${run('mark', 'answer')}`],
+    ['neighbours with different names', `${run('part', '→')}${run('mark2', 'Label')}`],
+    ['one style inside another', run('mark', `the ${run('mark2', 'short')} answer`)],
+    ['bold and italic inside', run('mark', 'the <strong>right</strong> <em>answer</em>')],
+    ['a link around', `<a href="/visit">Plan ${run('mark', 'your')} visit</a>`],
+    ['a link inside', run('mark', 'Plan <a href="/visit">your</a> visit')],
+  ])('saves an inline text with %s as it was loaded', (_, value) => {
+    expect(savedInline(value)).toBe(value)
+  })
+
+  it('saves the styled words of a full text as they were loaded', () => {
+    const value = `<h2>The ${run('mark', 'answer')}</h2><p>${run('part', 'One')} more</p><ul><li><p>${run('mark2', 'Row')}</p></li></ul>`
+    const editor = editorFor(value)
+    expect(editor.getHTML()).toBe(value)
+    editor.destroy()
+  })
+
+  it('keeps bold and italic around styled words', () => {
+    expect(savedInline(`The <strong>${run('mark', 'answer')}</strong>`)).toBe(`The ${run('mark', '<strong>answer</strong>')}`)
+    expect(savedInline(`<em>The ${run('mark', 'answer')}</em>`)).toBe(`<em>The </em>${run('mark', '<em>answer</em>')}`)
+  })
+
+  it('keeps the style of a letter typed inside, and leaves out what is typed after', () => {
+    const value = `The ${run('mark', 'anser')}`
+    expect(savedInline(value, editor => type(editor, 8, 'w'))).toBe(`The ${run('mark', 'answer')}`)
+    expect(savedInline(value, editor => type(editor, 10, ' now'))).toBe(`The ${run('mark', 'anser')} now`)
+  })
+
+  it('starts a new paragraph after styled words without their style', () => {
+    const editor = editorFor(`<p>${run('mark', 'answer')}</p>`)
+    editor.commands.setTextSelection(7)
+    editor.commands.splitBlock()
+    editor.view.dispatch(editor.state.tr.insertText('Next'))
+    expect(editor.getHTML()).toBe(`<p>${run('mark', 'answer')}</p><p>Next</p>`)
+    editor.destroy()
+  })
+
+  it('drops a span without a name, and everything but the name', () => {
+    expect(savedInline('The <span style="color:red">an</span><span data-au-rich-text-run="">swer</span>')).toBe('The answer')
+    expect(savedInline('The <span data-au-rich-text-run="mark" style="color:red" onclick="alert(1)">answer</span>')).toBe(`The ${run('mark', 'answer')}`)
+  })
+})
