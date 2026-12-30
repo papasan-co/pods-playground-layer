@@ -5,6 +5,8 @@ import { summarizeRepeaterItem } from './repeaterItemSummary'
 const title = { type: 'input', name: 'title' }
 const text = { type: 'textarea', name: 'text' }
 const steps = { type: 'repeater', fields: [title, text] }
+const placementKey = { type: 'input', name: 'placement_key', translatable: false }
+const personName = { type: 'input', name: 'name', translatable: true }
 
 describe('repeater item summary', () => {
   it('keeps a label ahead of other words', () => {
@@ -30,6 +32,31 @@ describe('repeater item summary', () => {
     expect(summarizeRepeaterItem({ ...steps, fields: [text, title] }, item, 0)).toBe(
       'Bring a pencil',
     )
+  })
+
+  it('prefers the name to a placement key and a later description', () => {
+    const description = { type: 'textarea', name: 'description', translatable: true }
+    const list = { type: 'repeater', fields: [placementKey, personName, description] }
+    const mike = { placement_key: 'about-0', name: 'Mike', description: 'Designer' }
+    const marta = { placement_key: 'about-1', name: 'Marta', description: 'Writer' }
+    expect(summarizeRepeaterItem(list, mike, 0)).toBe('Mike')
+    expect(summarizeRepeaterItem(list, marta, 1)).toBe('Marta')
+  })
+
+  it('uses the first written text when all fields are untranslatable', () => {
+    const fields = [placementKey, { ...title, translatable: false }]
+    const item = { placement_key: 'about-0', title: 'Internal title' }
+    expect(summarizeRepeaterItem({ ...steps, fields }, item, 0)).toBe('about-0')
+  })
+
+  it('finds a translatable child inside an untranslatable list and group', () => {
+    const row = { type: 'row', fields: [placementKey, personName] }
+    const group = { type: 'group', name: 'details', translatable: false, children: [row] }
+    const list = { type: 'repeater', translatable: false, fields: [group, title] }
+    const item = { details: { placement_key: 'about-0', name: 'Mike' }, title: 'Later' }
+    expect(summarizeRepeaterItem(list, item, 0)).toBe('Mike')
+    const blankName = { ...item, details: { ...item.details, name: ' ' } }
+    expect(summarizeRepeaterItem(list, blankName, 0)).toBe('Later')
   })
 
   it('skips blank fields and references to other records', () => {
