@@ -16,6 +16,8 @@ import PodsPlayerPositionPicker from './PodsPlayerPositionPicker.vue'
 import PodsPlayerRichTextEditor from './PodsPlayerRichTextEditor.vue'
 import PodsPlayerBoundField from './PodsPlayerBoundField.vue'
 import { fieldReference, referenceTo, type FieldReference, type FieldSource } from '#pods-player/fieldSource'
+import { isPlainTextField, isTextField } from '#pods-player/fieldText'
+import { summarizeRepeaterItem } from '#pods-player/repeaterItemSummary'
 import { identifyRepeaterBlueprint } from '#pods-player/designItemIdentity'
 import {
   activeVariantFields,
@@ -123,9 +125,6 @@ const emit = defineEmits<{
   (e: "update:viewport", value: PodsPlayerViewport): void;
 }>();
 
-/** Field types whose value is text a person types, so length is meaningful. */
-const LENGTH_LIMITED_TYPES = new Set(['input', 'text', 'textarea'])
-
 /**
  * The length limits the pack build compiled onto a field, if any.
  *
@@ -137,7 +136,7 @@ const LENGTH_LIMITED_TYPES = new Set(['input', 'text', 'textarea'])
  * existed, carries none, which reads as unlimited.
  */
 function limitsOf(field: FormField): { advisory: number | null; ceiling: number | null } | null {
-  if (!LENGTH_LIMITED_TYPES.has(String(field.type ?? ''))) return null
+  if (!isPlainTextField(field)) return null
 
   const raw = (field as { limits?: unknown }).limits
   if (!raw || typeof raw !== 'object') return null
@@ -254,9 +253,6 @@ function updateField(name: string, value: unknown, type: string, structural = fa
 
 }
 
-/** Text a person types: the fields that can be filled from the page's source instead. */
-const FILLABLE_TYPES = new Set(['input', 'text', 'textarea', 'rich-text', 'wysiwyg'])
-
 /** The reference a field holds in place of a value, or null for an ordinary value. */
 function referenceIn(field: FormField): FieldReference | null {
   return field.name ? fieldReference(props.modelValue[field.name]) : null
@@ -265,7 +261,7 @@ function referenceIn(field: FormField): FieldReference | null {
 /** Whether a text field may be filled from the page's source, and isn't already. */
 function canFillFromSource(field: FormField): boolean {
   return Boolean(props.fieldSource?.fields.length)
-    && FILLABLE_TYPES.has(String(field.type ?? ''))
+    && isTextField(field)
     && !referenceIn(field)
     && !isReadOnly(field)
 }
@@ -291,7 +287,7 @@ function fillFrom(field: FormField, name: string) {
  */
 function writeOwn(field: FormField) {
   if (!field.name || isReadOnly(field)) return
-  emit('update:modelValue', { field: field.name, value: FILLABLE_TYPES.has(String(field.type ?? '')) ? '' : null })
+  emit('update:modelValue', { field: field.name, value: isTextField(field) ? '' : null })
 }
 
 function updateDatetimeField(field: FormField, value: string) {
@@ -967,20 +963,6 @@ function setItemOpen(block: string, key: string, open: boolean) {
 }
 function toggleItemOpen(block: string, key: string) {
   setItemOpen(block, key, !isItemOpen(block, key));
-}
-
-function summarizeRepeaterItem(item: RepeaterItem, idx: number): string {
-  const label = typeof item.label === "string" ? item.label : "";
-  const prefix = typeof item.prefix === "string" ? item.prefix : "";
-  const suffix = typeof item.suffix === "string" ? item.suffix : "";
-  const value = item.value ?? item.end ?? item.start;
-  const valueStr =
-    typeof value === "number" || typeof value === "string" ? String(value) : "";
-
-  if (label && valueStr) return `${label} — ${prefix}${valueStr}${suffix}`;
-  if (label) return label;
-  if (valueStr) return `${prefix}${valueStr}${suffix}`;
-  return `Item #${idx + 1}`;
 }
 
 const lists = new Map<string, ShallowRef<RepeaterItem[]>>();
@@ -2021,7 +2003,7 @@ function updatePositionGrid(
                           {{ field.label }} #{{ idx + 1 }}
                         </div>
                         <div class="text-xs text-muted text-dimmed truncate">
-                          {{ summarizeRepeaterItem(item as any, idx) }}
+                          {{ summarizeRepeaterItem(field, item, idx) }}
                         </div>
                       </div>
                     </div>
