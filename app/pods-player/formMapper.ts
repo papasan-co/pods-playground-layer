@@ -40,7 +40,7 @@ function matchesWhen(
   );
 }
 
-function isRecord(v: unknown): v is Record<string, unknown> {
+export function isRecord(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === "object" && !Array.isArray(v);
 }
 
@@ -71,7 +71,7 @@ function dotSet(obj: Record<string, unknown>, path: string, value: unknown) {
   cur[leaf] = value;
 }
 
-function isUiOnlyGroupName(name: string | undefined): boolean {
+export function isUiOnlyGroupName(name: string | undefined): boolean {
   return !!name && name.startsWith("__");
 }
 
