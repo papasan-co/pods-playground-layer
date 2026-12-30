@@ -20,16 +20,19 @@ function groupValues(field: FormField, item: Item): Item {
   return isRecord(group) ? group : {}
 }
 
-function wordsInField(field: FormField, item: Item): string {
-  if (field.type === 'row') return firstWrittenText(field.fields, item)
-  if (field.type === 'group') return firstWrittenText(field.children, groupValues(field, item))
+function wordsInField(field: FormField, item: Item, visitorOnly: boolean): string {
+  if (field.type === 'row') return firstWrittenText(field.fields, item, visitorOnly)
+  if (field.type === 'group') {
+    return firstWrittenText(field.children, groupValues(field, item), visitorOnly)
+  }
 
+  if (visitorOnly && field.translatable === false) return ''
   return field.name ? fieldText(field, item[field.name]) : ''
 }
 
-function firstWrittenText(fields: FormField[] = [], item: Item): string {
+function firstWrittenText(fields: FormField[] = [], item: Item, visitorOnly: boolean): string {
   for (const field of fields) {
-    const words = wordsInField(field, item)
+    const words = wordsInField(field, item, visitorOnly)
     if (words) return words
   }
 
@@ -41,5 +44,11 @@ export function summarizeRepeaterItem(field: FormField, item: Item, index: numbe
   const value = formattedValue(item)
 
   if (label && value) return `${label} — ${value}`
-  return label || value || firstWrittenText(field.fields, item) || `Item #${index + 1}`
+  return (
+    label ||
+    value ||
+    firstWrittenText(field.fields, item, true) ||
+    firstWrittenText(field.fields, item, false) ||
+    `Item #${index + 1}`
+  )
 }
