@@ -16,7 +16,7 @@ import PodsPlayerPositionPicker from './PodsPlayerPositionPicker.vue'
 import PodsPlayerRichTextEditor from './PodsPlayerRichTextEditor.vue'
 import PodsPlayerBoundField from './PodsPlayerBoundField.vue'
 import { fieldReference, referenceTo, type FieldReference, type FieldSource } from '#pods-player/fieldSource'
-import { isPlainTextField, isRichTextField, isTextField } from '#pods-player/fieldText'
+import { isPlainTextField, isTextField } from '#pods-player/fieldText'
 import { summarizeRepeaterItem } from '#pods-player/repeaterItemSummary'
 import { identifyRepeaterBlueprint } from '#pods-player/designItemIdentity'
 import {
@@ -1417,7 +1417,7 @@ function updatePositionGrid(
               "
             />
             <PodsPlayerRichTextEditor
-              v-else-if="isRichTextField(child)"
+              v-else-if="child.type === 'rich-text' || child.type === 'wysiwyg'"
               :inline="child.inline === true"
               :model-value="modelValue[child.name as string] as string"
               :disabled="isReadOnly(child)"
@@ -1833,7 +1833,7 @@ function updatePositionGrid(
         @update:model-value="(val) => updateField(field.name, val, field.type)"
       />
       <PodsPlayerRichTextEditor
-        v-else-if="isRichTextField(field)"
+        v-else-if="field.type === 'rich-text' || field.type === 'wysiwyg'"
         :inline="field.inline === true"
         :model-value="modelValue[field.name] as string"
         :disabled="isReadOnly(field)"
